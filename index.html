@@ -93,13 +93,18 @@
         body {
             font-family: 'Heebo', 'Inter', sans-serif;
             overflow: hidden;
-            touch-action: none;
             background-color: #0f172a;
         }
 
         /* MapLibre Container & RTL fixes */
         .maplibregl-map {
             font-family: 'Heebo', sans-serif !important;
+            touch-action: none;
+        }
+        .maplibregl-marker {
+            will-change: transform;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
         }
         .maplibregl-ctrl-attrib {
             font-size: 10px !important;
@@ -122,7 +127,7 @@
             white-space: nowrap;
             pointer-events: auto;
             cursor: pointer;
-            transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+            transition: background-color 0.2s ease, box-shadow 0.2s ease;
             display: flex;
             align-items: center;
             gap: 5px;
@@ -139,7 +144,7 @@
             background: #f59e0b !important;
             color: #0f172a !important;
             border-color: #0f172a !important;
-            transform: scale(1.18);
+            scale: 1.15;
             z-index: 30 !important;
             box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.45), 0 10px 24px rgba(0, 0, 0, 0.5);
         }
@@ -147,10 +152,9 @@
         /* Custom Pin Marker */
         .custom-pin-wrapper {
             cursor: pointer;
-            transition: transform 0.2s ease;
         }
         .custom-pin-wrapper.search-highlighted {
-            transform: scale(1.25);
+            scale: 1.2;
             z-index: 30 !important;
         }
 
@@ -2098,7 +2102,7 @@
             if (!measureLabelMarker) {
                 const el = document.createElement('div');
                 el.className = 'bg-indigo-600 text-white border-2 border-white px-2.5 py-1 rounded-xl text-xs font-black shadow-lg pointer-events-none';
-                measureLabelMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' });
+                measureLabelMarker = new maplibregl.Marker({ element: el, anchor: 'bottom', subpixelPositioning: true });
             }
             measureLabelMarker.getElement().textContent = labelStr;
             measureLabelMarker.setLngLat([state.measureEnd.lng, state.measureEnd.lat]).addTo(map);
@@ -2159,7 +2163,7 @@
                 const el = document.createElement('div');
                 el.className = 'w-5 h-5 rounded-full bg-amber-400 border-2 border-slate-950 text-[10px] font-black text-slate-950 flex items-center justify-center shadow';
                 el.textContent = idx + 1;
-                const m = new maplibregl.Marker({ element: el }).setLngLat([pt.lng, pt.lat]).addTo(map);
+                const m = new maplibregl.Marker({ element: el, subpixelPositioning: true }).setLngLat([pt.lng, pt.lat]).addTo(map);
                 drawVertexMarkers.push(m);
             });
 
@@ -2250,7 +2254,7 @@
                         labelEl.addEventListener('click', triggerPolygonZoomAndCard);
                         labelEl.addEventListener('touchend', triggerPolygonZoomAndCard, { passive: false });
 
-                        const marker = new maplibregl.Marker({ element: labelEl, anchor: 'center' })
+                        const marker = new maplibregl.Marker({ element: labelEl, anchor: 'center', subpixelPositioning: true })
                             .setLngLat([center.lng, center.lat])
                             .addTo(map);
                         savedMarkersMap.set(item.id, marker);
@@ -2272,7 +2276,7 @@
                         focusOnSavedItem(item, true);
                     });
 
-                    const marker = new maplibregl.Marker({ element: pinEl, anchor: 'bottom' })
+                    const marker = new maplibregl.Marker({ element: pinEl, anchor: 'bottom', subpixelPositioning: true })
                         .setLngLat([item.latlng.lng, item.latlng.lat])
                         .addTo(map);
                     savedMarkersMap.set(item.id, marker);
@@ -2522,7 +2526,7 @@
                 </div>
             `;
             el.addEventListener('click', () => openShareLocationModal(lat, lng, label));
-            sharedPinMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([lng, lat]).addTo(map);
+            sharedPinMarker = new maplibregl.Marker({ element: el, anchor: 'bottom', subpixelPositioning: true }).setLngLat([lng, lat]).addTo(map);
             if (openModal) openShareLocationModal(lat, lng, label);
         }
 
@@ -2807,7 +2811,7 @@
                 });
             });
 
-            tempSearchMarker = new maplibregl.Marker({ element: pinEl, anchor: 'bottom' })
+            tempSearchMarker = new maplibregl.Marker({ element: pinEl, anchor: 'bottom', subpixelPositioning: true })
                 .setLngLat([lng, lat])
                 .addTo(map);
         }
@@ -3384,13 +3388,8 @@ service cloud.firestore {
                 const btnIcon = document.getElementById('labels-icon');
 
                 const isVisible = state.additionsDisplayMode !== 'hidden';
-                btn.classList.toggle('bg-slate-900', isVisible);
-                btn.classList.toggle('text-white', isVisible);
-                btn.classList.toggle('border-slate-700', isVisible);
-
-                btn.classList.toggle('bg-white', !isVisible);
-                btn.classList.toggle('text-slate-900', !isVisible);
-                btn.classList.toggle('border-slate-300', !isVisible);
+                btn.classList.add('bg-slate-900', 'text-white', 'border-slate-700');
+                btn.classList.remove('bg-white', 'text-slate-900', 'border-slate-300');
 
                 if (state.additionsDisplayMode === 'all') {
                     if (btnText) btnText.textContent = 'הוספות: פעיל';
@@ -3400,7 +3399,7 @@ service cloud.firestore {
                     if (btnIcon) btnIcon.className = 'ph-bold ph-map-pin text-xl text-sky-400';
                 } else {
                     if (btnText) btnText.textContent = 'הוספות: מוסתר';
-                    if (btnIcon) btnIcon.className = 'ph-bold ph-eye-slash text-xl text-slate-500';
+                    if (btnIcon) btnIcon.className = 'ph-bold ph-eye-slash text-xl text-slate-300';
                 }
 
                 if (sharedPinMarker) {
@@ -3494,7 +3493,7 @@ service cloud.firestore {
                             ${isCoarseIp ? 'מיקום משוער בלבד' : 'המיקום שלי'}${accText}
                         </span>
                     `;
-                    gpsMarker = new maplibregl.Marker({ element: el, anchor: 'center' })
+                    gpsMarker = new maplibregl.Marker({ element: el, anchor: 'center', subpixelPositioning: true })
                         .setLngLat([longitude, latitude])
                         .addTo(map);
                     updateGpsAccuracyPolygon(latitude, longitude, accuracy);
