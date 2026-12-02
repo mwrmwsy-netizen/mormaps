@@ -1717,19 +1717,159 @@
         let drawVertexMarkers = [];
         let measureLabelMarker = null;
         let gpsMarker = null;
+        let sharedPinMarker = null;
+        let tempSearchMarker = null;
+        let currentSharedLocation = null;
         let gpsWatchId = null;
         let gpsWatchTimeout = null;
-        let tempSearchMarker = null;
-        let sharedPinMarker = null;
-        let currentSharedLocation = null;
+        let generatedMapImageKeys = new Set();
 
         function haversineDistance(p1, p2) {
             const R = 6371000;
-            const toRad = d => (d * Math.PI) / 180;
-            const dLat = toRad(p2.lat - p1.lat);
-            const dLng = toRad(p2.lng - p1.lng);
-            const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(p1.lat)) * Math.cos(toRad(p2.lat)) * Math.sin(dLng / 2) ** 2;
+            const dLat = ((p2.lat - p1.lat) * Math.PI) / 180;
+            const dLng = ((p2.lng - p1.lng) * Math.PI) / 180;
+            const a =
+                Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos((p1.lat * Math.PI) / 180) *
+                Math.cos((p2.lat * Math.PI) / 180) *
+                Math.sin(dLng / 2) * Math.sin(dLng / 2);
             return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        function ensureCustomPinImage(color, iconType, isHighlighted) {
+            if (!map) return 'pin-default';
+            const cleanColor = (color || '#2563eb').replace('#', '');
+            const cleanIcon = iconType || 'map-pin';
+            const key = `pin_v3_${cleanColor}_${cleanIcon}`;
+            if (generatedMapImageKeys.has(key) && map.hasImage(key)) return key;
+
+            const size = 76;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const cx = size / 2;
+            const cy = size / 2;
+            const r = 27;
+            const ringW = 3.5;
+
+            // Subtle drop shadow
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(cx, cy + 2.5, r + ringW, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+            ctx.fill();
+            ctx.restore();
+
+            // Outer crisp white ring (never turns yellow on click)
+            ctx.beginPath();
+            ctx.arc(cx, cy, r + ringW, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+
+            // Main colored circle
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            ctx.fillStyle = color || '#2563eb';
+            ctx.fill();
+
+            // Draw clean vector map-pin outline inside circle
+            ctx.save();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.6;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            const pinScale = 0.92;
+            ctx.translate(cx, cy - 1 * pinScale);
+            ctx.scale(pinScale, pinScale);
+
+            // Teardrop outline
+            ctx.beginPath();
+            ctx.moveTo(0, 14);
+            ctx.bezierCurveTo(-9, 5, -11, -1, -11, -5);
+            ctx.arc(0, -5, 11, Math.PI, 0, false);
+            ctx.bezierCurveTo(11, -1, 9, 5, 0, 14);
+            ctx.closePath();
+            ctx.stroke();
+
+            // Inner small circle of the pin
+            ctx.beginPath();
+            ctx.arc(0, -5, 4, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+
+            const imgData = ctx.getImageData(0, 0, size, size);
+            map.addImage(key, { width: size, height: size, data: imgData.data }, { pixelRatio: 2 });
+            generatedMapImageKeys.add(key);
+            return key;
+        }
+
+        function ensureLabelPillImage(title, color, isHighlighted, isPolygon) {
+            if (!map) return null;
+            const text = (title || '').trim();
+            if (!text) return null;
+            const cleanColor = (color || '#131c2e').replace('#', '');
+            const key = `lbl_v3_${cleanColor}_${isPolygon ? 'poly' : 'pt'}_${text}`;
+            if (generatedMapImageKeys.has(key) && map.hasImage(key)) return key;
+
+            const dpr = 2;
+            const fontSize = 11.5 * dpr;
+            const padX = 10 * dpr;
+            const padY = 4.5 * dpr;
+            const borderW = 1.25 * dpr;
+            const radius = 8 * dpr;
+
+            const measureCanvas = document.createElement('canvas');
+            const mCtx = measureCanvas.getContext('2d');
+            mCtx.font = `700 ${fontSize}px Heebo, sans-serif`;
+            const displayTitle = text.length > 28 ? text.slice(0, 27) + '…' : text;
+            const textW = Math.ceil(mCtx.measureText(displayTitle).width);
+
+            const width = textW + padX * 2 + borderW * 2;
+            const height = fontSize + padY * 2 + borderW * 2;
+            const shadowPad = 6 * dpr;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width + shadowPad * 2;
+            canvas.height = height + shadowPad * 2;
+            const ctx = canvas.getContext('2d');
+
+            const x = shadowPad;
+            const y = shadowPad;
+
+            // Soft drop shadow
+            ctx.save();
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.38)';
+            ctx.shadowBlur = 5 * dpr;
+            ctx.shadowOffsetY = 2.5 * dpr;
+
+            // Consistent dark navy pill background (no yellow highlight on click)
+            ctx.beginPath();
+            ctx.roundRect(x, y, width, height, radius);
+            ctx.fillStyle = '#131c2e';
+            ctx.fill();
+            ctx.restore();
+
+            // Subtle crisp border
+            ctx.beginPath();
+            ctx.roundRect(x, y, width, height, radius);
+            ctx.lineWidth = borderW;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+            ctx.stroke();
+
+            // Clean white text
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `700 ${fontSize}px Heebo, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.direction = 'rtl';
+            ctx.fillText(displayTitle, x + width / 2, y + height / 2 + 0.5);
+
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            map.addImage(key, { width: canvas.width, height: canvas.height, data: imgData.data }, { pixelRatio: dpr });
+            generatedMapImageKeys.add(key);
+            return key;
         }
 
         function formatDistanceHebrew(meters) {
@@ -2451,6 +2591,7 @@
 
             const styleSpec = {
                 version: 8,
+                glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf',
                 sources: {
                     'osm-tiles': {
                         type: 'raster',
@@ -2478,6 +2619,14 @@
                         attribution: '&copy; Google Maps'
                     },
                     'saved-polygons': {
+                        type: 'geojson',
+                        data: { type: 'FeatureCollection', features: [] }
+                    },
+                    'saved-points': {
+                        type: 'geojson',
+                        data: { type: 'FeatureCollection', features: [] }
+                    },
+                    'saved-labels': {
                         type: 'geojson',
                         data: { type: 'FeatureCollection', features: [] }
                     },
@@ -2541,7 +2690,7 @@
                         source: 'saved-polygons',
                         paint: {
                             'fill-color': ['coalesce', ['get', 'color'], '#2563eb'],
-                            'fill-opacity': ['case', ['==', ['get', 'highlighted'], true], 0.42, 0.24]
+                            'fill-opacity': 0.26
                         }
                     },
                     {
@@ -2549,8 +2698,31 @@
                         type: 'line',
                         source: 'saved-polygons',
                         paint: {
-                            'line-color': ['case', ['==', ['get', 'highlighted'], true], '#f59e0b', ['coalesce', ['get', 'color'], '#2563eb']],
-                            'line-width': ['case', ['==', ['get', 'highlighted'], true], 4.5, 2.5]
+                            'line-color': ['coalesce', ['get', 'color'], '#2563eb'],
+                            'line-width': 2.8
+                        }
+                    },
+                    {
+                        id: 'saved-points-circle',
+                        type: 'symbol',
+                        source: 'saved-points',
+                        layout: {
+                            'icon-image': ['get', 'pinImage'],
+                            'icon-anchor': 'center',
+                            'icon-allow-overlap': true,
+                            'icon-ignore-placement': true
+                        }
+                    },
+                    {
+                        id: 'saved-labels-symbol',
+                        type: 'symbol',
+                        source: 'saved-labels',
+                        layout: {
+                            'icon-image': ['get', 'labelImage'],
+                            'icon-offset': ['case', ['==', ['get', 'isPolygon'], true], ['literal', [0, 0]], ['literal', [0, 19]]],
+                            'icon-anchor': ['case', ['==', ['get', 'isPolygon'], true], 'center', 'top'],
+                            'icon-allow-overlap': true,
+                            'icon-ignore-placement': true
                         }
                     },
                     {
@@ -2695,7 +2867,7 @@
                 }
 
                 const hits = map.queryRenderedFeatures(e.point, {
-                    layers: ['saved-polygons-fill', 'saved-polygons-outline', 'ctr-airspaces-fill', 'ctr-airspaces-outline']
+                    layers: ['saved-points-circle', 'saved-labels-symbol', 'saved-polygons-fill', 'saved-polygons-outline', 'ctr-airspaces-fill', 'ctr-airspaces-outline']
                 });
                 if (hits && hits.length > 0) {
                     const hitProps = hits[0].properties || {};
@@ -2709,6 +2881,11 @@
                     }
                 }
             });
+
+            map.on('mouseenter', 'saved-points-circle', () => { map.getCanvas().style.cursor = 'pointer'; });
+            map.on('mouseleave', 'saved-points-circle', () => { map.getCanvas().style.cursor = ''; });
+            map.on('mouseenter', 'saved-labels-symbol', () => { map.getCanvas().style.cursor = 'pointer'; });
+            map.on('mouseleave', 'saved-labels-symbol', () => { map.getCanvas().style.cursor = ''; });
 
             map.on('load', () => {
                 mapLoaded = true;
@@ -2901,13 +3078,20 @@
             savedMarkersMap.clear();
 
             const polySrc = map.getSource('saved-polygons');
+            const pointsSrc = map.getSource('saved-points');
+            const labelsSrc = map.getSource('saved-labels');
+
             if (state.additionsDisplayMode === 'hidden') {
                 if (polySrc) polySrc.setData({ type: 'FeatureCollection', features: [] });
+                if (pointsSrc) pointsSrc.setData({ type: 'FeatureCollection', features: [] });
+                if (labelsSrc) labelsSrc.setData({ type: 'FeatureCollection', features: [] });
                 return;
             }
 
             const showNames = state.additionsDisplayMode === 'all';
             const polyFeatures = [];
+            const pointFeatures = [];
+            const labelFeatures = [];
 
             state.items.forEach(item => {
                 const isHighlighted = state.highlightedItemId === item.id;
@@ -2922,54 +3106,61 @@
                         geometry: { type: 'Polygon', coordinates: [ring] }
                     });
 
-                    if (showNames) {
+                    if (showNames && item.title) {
                         const center = getPolygonCenter(item.latlngs);
-                        const labelEl = document.createElement('div');
-                        labelEl.className = `polygon-map-label ${isHighlighted ? 'search-highlighted' : ''}`;
-                        labelEl.style.borderColor = color;
-                        labelEl.innerHTML = `<i class="ph-bold ph-polygon" style="color:${isHighlighted ? '#0f172a' : '#fbbf24'}"></i><span>${escapeHtml(item.title)}</span>`;
-                        const triggerPolygonZoomAndCard = (ev) => {
-                            if (ev) {
-                                ev.preventDefault();
-                                ev.stopPropagation();
-                            }
-                            focusOnSavedItem(item, true);
-                        };
-                        labelEl.addEventListener('click', triggerPolygonZoomAndCard);
-                        labelEl.addEventListener('touchend', triggerPolygonZoomAndCard, { passive: false });
-
-                        const marker = new maplibregl.Marker({ element: labelEl, anchor: 'center', subpixelPositioning: true })
-                            .setLngLat([center.lng, center.lat])
-                            .addTo(map);
-                        savedMarkersMap.set(item.id, marker);
+                        const labelImage = ensureLabelPillImage(item.title, color, isHighlighted, true);
+                        labelFeatures.push({
+                            type: 'Feature',
+                            properties: {
+                                id: item.id,
+                                title: item.title,
+                                labelImage,
+                                color,
+                                highlighted: isHighlighted,
+                                isPolygon: true
+                            },
+                            geometry: { type: 'Point', coordinates: [center.lng, center.lat] }
+                        });
                     }
                 } else if (item.latlng) {
-                    const pinEl = document.createElement('div');
-                    pinEl.className = `custom-pin-wrapper flex flex-col items-center ${isHighlighted ? 'search-highlighted' : ''}`;
-                    pinEl.innerHTML = `
-                        <div style="background-color:${color}" class="w-9 h-9 rounded-full border-2 border-white shadow-xl flex items-center justify-center text-white ${isHighlighted ? 'scale-125 ring-4 ring-amber-400/60' : ''}">
-                            <i class="ph-bold ph-${item.icon || 'map-pin'} text-lg"></i>
-                        </div>
-                        ${showNames ? `
-                            <div class="mt-0.5 px-2 py-0.5 rounded-lg bg-slate-900/95 text-white text-[11px] font-extrabold border border-white/75 shadow max-w-[160px] truncate">
-                                ${escapeHtml(item.title)}
-                            </div>
-                        ` : ''}
-                    `;
-                    pinEl.addEventListener('click', (ev) => {
-                        ev.stopPropagation();
-                        focusOnSavedItem(item, true);
+                    const pinImage = ensureCustomPinImage(color, item.icon, isHighlighted);
+                    pointFeatures.push({
+                        type: 'Feature',
+                        properties: {
+                            id: item.id,
+                            pinImage,
+                            color,
+                            highlighted: isHighlighted
+                        },
+                        geometry: { type: 'Point', coordinates: [item.latlng.lng, item.latlng.lat] }
                     });
 
-                    const marker = new maplibregl.Marker({ element: pinEl, anchor: 'bottom', subpixelPositioning: true })
-                        .setLngLat([item.latlng.lng, item.latlng.lat])
-                        .addTo(map);
-                    savedMarkersMap.set(item.id, marker);
+                    if (showNames && item.title) {
+                        const labelImage = ensureLabelPillImage(item.title, color, isHighlighted, false);
+                        labelFeatures.push({
+                            type: 'Feature',
+                            properties: {
+                                id: item.id,
+                                title: item.title,
+                                labelImage,
+                                color,
+                                highlighted: isHighlighted,
+                                isPolygon: false
+                            },
+                            geometry: { type: 'Point', coordinates: [item.latlng.lng, item.latlng.lat] }
+                        });
+                    }
                 }
             });
 
             if (polySrc) {
                 polySrc.setData({ type: 'FeatureCollection', features: polyFeatures });
+            }
+            if (pointsSrc) {
+                pointsSrc.setData({ type: 'FeatureCollection', features: pointFeatures });
+            }
+            if (labelsSrc) {
+                labelsSrc.setData({ type: 'FeatureCollection', features: labelFeatures });
             }
         }
 
