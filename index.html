@@ -110,7 +110,7 @@
 
         /* Permanent Polygon Name Label rendered directly over the Map */
         .polygon-map-label {
-            background: rgba(15, 23, 42, 0.92);
+            background: rgba(15, 23, 42, 0.96);
             color: #ffffff;
             border: 2px solid #ffffff;
             border-radius: 12px;
@@ -118,15 +118,53 @@
             font-weight: 800;
             font-size: 13px;
             line-height: 1.25;
-            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
             white-space: nowrap;
             pointer-events: auto;
             cursor: pointer;
-            transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+            transition: background-color 0.2s ease, box-shadow 0.2s ease;
             display: flex;
             align-items: center;
             gap: 5px;
             max-width: 220px;
+            will-change: transform;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            transform: translateZ(0);
+        }
+
+        .polygon-map-label span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Highlighted state when user searches for this polygon! */
+        .polygon-map-label.search-highlighted {
+            background: #f59e0b !important;
+            color: #0f172a !important;
+            border-color: #0f172a !important;
+            z-index: 30 !important;
+            box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.45), 0 10px 24px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Custom Pin Marker */
+        .custom-pin-wrapper {
+            cursor: pointer;
+            will-change: transform;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            transform: translateZ(0);
+        }
+        .custom-pin-wrapper.search-highlighted {
+            z-index: 30 !important;
+        }
+
+        /* Prevent subpixel jitter on all MapLibre HTML markers during mobile pan/zoom */
+        .maplibregl-marker {
+            will-change: transform;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            transform-style: preserve-3d;
         }
 
         .polygon-map-label span {
@@ -182,7 +220,7 @@
 
         /* CTR Airspace Map Label */
         .ctr-map-label {
-            background: rgba(15, 23, 42, 0.92);
+            background: rgba(15, 23, 42, 0.96);
             color: #ffffff;
             border: 2px solid #ffffff;
             border-radius: 10px;
@@ -190,17 +228,18 @@
             font-weight: 800;
             font-size: 11px;
             line-height: 1.2;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
             white-space: nowrap;
             pointer-events: auto;
             cursor: pointer;
             display: flex;
             align-items: center;
             gap: 4px;
-            transition: transform 0.15s ease, filter 0.15s ease;
+            will-change: transform;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
         }
         .ctr-map-label:hover {
-            transform: scale(1.08);
             filter: brightness(1.1);
         }
 
@@ -1568,7 +1607,7 @@
                     openCtrDetailsModal(zone.id);
                 });
 
-                const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+                const marker = new maplibregl.Marker({ element: el, anchor: 'center', subpixelPositioning: true })
                     .setLngLat([zone.lng, zone.lat])
                     .addTo(map);
                 ctrMarkersList.push(marker);
@@ -2899,7 +2938,7 @@
                         labelEl.addEventListener('click', triggerPolygonZoomAndCard);
                         labelEl.addEventListener('touchend', triggerPolygonZoomAndCard, { passive: false });
 
-                        const marker = new maplibregl.Marker({ element: labelEl, anchor: 'center' })
+                        const marker = new maplibregl.Marker({ element: labelEl, anchor: 'center', subpixelPositioning: true })
                             .setLngLat([center.lng, center.lat])
                             .addTo(map);
                         savedMarkersMap.set(item.id, marker);
@@ -2908,11 +2947,11 @@
                     const pinEl = document.createElement('div');
                     pinEl.className = `custom-pin-wrapper flex flex-col items-center ${isHighlighted ? 'search-highlighted' : ''}`;
                     pinEl.innerHTML = `
-                        <div style="background-color:${color}" class="w-9 h-9 rounded-full border-2 border-white shadow-xl flex items-center justify-center text-white">
+                        <div style="background-color:${color}" class="w-9 h-9 rounded-full border-2 border-white shadow-xl flex items-center justify-center text-white ${isHighlighted ? 'scale-125 ring-4 ring-amber-400/60' : ''}">
                             <i class="ph-bold ph-${item.icon || 'map-pin'} text-lg"></i>
                         </div>
                         ${showNames ? `
-                            <div class="mt-0.5 px-2 py-0.5 rounded-lg bg-slate-900/90 text-white text-[11px] font-extrabold border border-white/75 shadow max-w-[160px] truncate">
+                            <div class="mt-0.5 px-2 py-0.5 rounded-lg bg-slate-900/95 text-white text-[11px] font-extrabold border border-white/75 shadow max-w-[160px] truncate">
                                 ${escapeHtml(item.title)}
                             </div>
                         ` : ''}
@@ -2922,7 +2961,7 @@
                         focusOnSavedItem(item, true);
                     });
 
-                    const marker = new maplibregl.Marker({ element: pinEl, anchor: 'bottom' })
+                    const marker = new maplibregl.Marker({ element: pinEl, anchor: 'bottom', subpixelPositioning: true })
                         .setLngLat([item.latlng.lng, item.latlng.lat])
                         .addTo(map);
                     savedMarkersMap.set(item.id, marker);
