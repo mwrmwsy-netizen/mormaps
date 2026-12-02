@@ -180,6 +180,30 @@
             box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
         }
 
+        /* CTR Airspace Map Label */
+        .ctr-map-label {
+            background: rgba(15, 23, 42, 0.92);
+            color: #ffffff;
+            border: 2px solid #ffffff;
+            border-radius: 10px;
+            padding: 3px 8px;
+            font-weight: 800;
+            font-size: 11px;
+            line-height: 1.2;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+            white-space: nowrap;
+            pointer-events: auto;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            transition: transform 0.15s ease, filter 0.15s ease;
+        }
+        .ctr-map-label:hover {
+            transform: scale(1.08);
+            filter: brightness(1.1);
+        }
+
         /* Crosshair subtle animation */
         @keyframes pulse-ring {
             0% { transform: scale(0.96); opacity: 0.85; }
@@ -419,9 +443,15 @@
 
         <!-- Status Pill & Mobile Compass Reset -->
         <div class="pointer-events-auto self-end md:self-auto flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
-            <!-- Center Crosshair Live Coordinates Pill (Click to copy) -->
-            <button id="center-coords-pill" title="העתק קואורדינטות מרכז הצלב" dir="ltr" class="bg-white/95 hover:bg-slate-50 active:scale-95 text-slate-900 border-2 border-slate-300 rounded-xl px-2.5 py-1.5 shadow-lg flex items-center gap-1.5 text-[11px] sm:text-xs font-mono font-extrabold transition-all">
-                <i class="ph-bold ph-crosshair text-sm sm:text-base text-rose-600 shrink-0"></i>
+            <!-- Center Crosshair Live UTM Pill (Compact in top bar so map stays 100% unobstructed; click to copy) -->
+            <button id="center-utm-pill" title="העתק קואורדינטות UTM של מרכז הצלב" dir="ltr" class="bg-slate-900/95 hover:bg-slate-800 active:scale-95 text-amber-300 border-2 border-slate-700 rounded-xl px-2 py-1.5 shadow-lg flex items-center gap-1 text-[10px] sm:text-xs font-mono font-extrabold transition-all">
+                <span class="text-[9px] text-slate-400 font-sans font-black">UTM</span>
+                <span id="center-utm-text">36S 709561 516725</span>
+            </button>
+
+            <!-- Center Crosshair Live Coordinates Pill (Click to copy Lat/Lng) -->
+            <button id="center-coords-pill" title="העתק קואורדינטות גיאוגרפיות (Lat/Lng)" dir="ltr" class="bg-white/95 hover:bg-slate-50 active:scale-95 text-slate-900 border-2 border-slate-300 rounded-xl px-2 py-1.5 shadow-lg flex items-center gap-1 text-[10px] sm:text-xs font-mono font-extrabold transition-all">
+                <i class="ph-bold ph-crosshair text-sm text-rose-600 shrink-0"></i>
                 <span id="center-coords-text">31.76830, 35.21370</span>
             </button>
 
@@ -538,6 +568,12 @@
             <span id="labels-btn-text" class="text-[10px] font-extrabold leading-tight">הוספות: פעיל</span>
         </button>
 
+        <!-- Toggle CTR Airspace Layer -->
+        <button id="toggle-ctr-btn" class="bg-white hover:bg-rose-50 active:scale-95 text-slate-950 border-2 border-slate-300 rounded-2xl p-2 shadow-xl flex flex-col items-center justify-center gap-0.5 transition-all w-16 h-14" title="הצג/הסתר שכבת אזורי פיקוח טיסה (CTR) ומספרי טלפון לתיאום">
+            <i id="ctr-icon" class="ph-bold ph-airplane-tilt text-xl text-rose-600"></i>
+            <span id="ctr-btn-text" class="text-[10px] font-extrabold leading-tight text-center">CTR: כבוי</span>
+        </button>
+
         <!-- GPS Locate Me -->
         <button id="gps-locate-btn" class="bg-white hover:bg-slate-50 active:scale-95 text-slate-950 border-2 border-slate-300 rounded-2xl p-2.5 shadow-xl flex items-center justify-center transition-all w-14 h-14" title="המיקום שלי">
             <i class="ph-bold ph-navigation-arrow text-2xl text-emerald-600"></i>
@@ -636,6 +672,73 @@
         </div>
     </aside>
 
+    <!-- MODAL: CTR Airspace Details & Updated Contact Numbers -->
+    <div id="ctr-details-modal" class="hidden fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-rose-300 overflow-hidden flex flex-col max-h-[90dvh]">
+            <div class="px-5 py-4 bg-rose-700 text-white flex items-start justify-between gap-3">
+                <div class="flex items-start gap-3">
+                    <div class="bg-white/20 p-2.5 rounded-xl backdrop-blur-sm mt-0.5 shrink-0">
+                        <i class="ph-bold ph-airplane-tilt text-2xl"></i>
+                    </div>
+                    <div>
+                        <span id="ctr-modal-badge" class="inline-block text-[11px] font-extrabold uppercase tracking-wider bg-black/25 px-2 py-0.5 rounded-md mb-1">מרחב פיקוח אווירי (CTR)</span>
+                        <h3 id="ctr-modal-title" class="font-black text-xl leading-snug">CTR נתב"ג (LLBG)</h3>
+                        <p id="ctr-modal-altitude" class="text-xs text-rose-100 mt-0.5 font-bold">תקרת גובה: עד 2,500 רגל</p>
+                    </div>
+                </div>
+                <button type="button" id="close-ctr-modal-btn" class="p-2 bg-black/25 hover:bg-black/35 rounded-xl text-white transition-colors shrink-0">
+                    <i class="ph-bold ph-x text-lg"></i>
+                </button>
+            </div>
+
+            <div class="p-5 pb-safe overflow-y-auto space-y-4">
+                <div class="bg-rose-50 border-2 border-rose-200 rounded-2xl p-3.5 text-xs text-rose-950 font-bold leading-relaxed flex items-start gap-2">
+                    <i class="ph-bold ph-warning-octagon text-lg text-rose-600 shrink-0 mt-0.5"></i>
+                    <span id="ctr-modal-desc">אזור פיקוח שדה תעופה (CTR). כל הטסת כטב"ם/רחפן או כלי טיס במרחב זה מחייבת תיאום ואישור מראש מול גורם הפיקוח.</span>
+                </div>
+
+                <!-- Updated Contact Numbers List -->
+                <div class="space-y-2">
+                    <h4 class="text-xs font-extrabold text-slate-600 uppercase flex items-center gap-1.5">
+                        <i class="ph-bold ph-phone-call text-rose-600 text-base"></i>
+                        מספרים עדכניים ליצירת קשר ותיאום טיסה:
+                    </h4>
+                    <div id="ctr-contacts-list" class="space-y-2">
+                        <!-- Dynamically populated with clickable tel: and copy buttons -->
+                    </div>
+                </div>
+
+                <!-- General CAAI / AIP Reference -->
+                <div class="bg-slate-100 border border-slate-200 rounded-2xl p-3 text-[11px] text-slate-700 space-y-1.5 font-bold">
+                    <div class="flex items-center justify-between">
+                        <span>יחידת הבקרה האווירית (יב"א - אזורים ללא CTR שדה):</span>
+                        <a href="tel:089723407" dir="ltr" class="text-rose-700 font-mono font-black underline">08-9723407</a>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span>מודיעין טיס פנים ארצי (רש"ת):</span>
+                        <a href="tel:039756215" dir="ltr" class="text-blue-700 font-mono font-black underline">03-9756215</a>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span>מרכז תיאום אווירי (AIS):</span>
+                        <a href="tel:039756242" dir="ltr" class="text-blue-700 font-mono font-black underline">03-9756242</a>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span>מחלקת כטב"ם רת"א:</span>
+                        <a href="tel:039774755" dir="ltr" class="text-blue-700 font-mono font-black underline">03-9774755</a>
+                    </div>
+                </div>
+
+                <!-- Quick CTR Selector -->
+                <div class="pt-1 border-t border-slate-200">
+                    <label class="block text-[11px] font-extrabold text-slate-600 mb-1.5">מעבר מהיר לאזור CTR אחר בארץ:</label>
+                    <select id="ctr-quick-select" class="w-full border-2 border-slate-300 rounded-xl px-3 py-2.5 text-xs font-extrabold text-slate-950 bg-white focus:outline-none focus:border-rose-600">
+                        <!-- Populated by JS -->
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- MODAL: Add / Edit Polygon Name, Address & Permanent Text -->
     <div id="editor-modal" class="hidden fixed inset-0 z-40 bg-slate-950/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl border-2 border-slate-300 overflow-hidden flex flex-col max-h-[92dvh]">
@@ -725,8 +828,25 @@
                 <!-- Permanent Rich Notes -->
                 <div>
                     <label class="block text-sm font-extrabold text-slate-900 mb-1">מלל קבוע על המתחם / הכתובת</label>
-                    <textarea id="edit-notes" rows="4" placeholder="הזן כאן מידע קבוע שיישמר באתר ויוצג בכל לחיצה על המתחם (לדוגמה: פרטי קשר, ייעוד השטח, הנחיות כניסה...)"
+                    <textarea id="edit-notes" rows="3" placeholder="הזן כאן מידע קבוע שיישמר באתר ויוצג בכל לחיצה על המתחם (לדוגמה: פרטי קשר, ייעוד השטח, הנחיות כניסה...)"
                         class="w-full border-2 border-slate-300 rounded-xl p-3 text-sm font-medium text-slate-950 focus:outline-none focus:border-blue-600 leading-relaxed"></textarea>
+                </div>
+
+                <!-- Photos Upload & Management (Opened on demand in Details view) -->
+                <div class="bg-slate-50 border-2 border-slate-200 rounded-2xl p-3 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                            <i class="ph-bold ph-images text-blue-600 text-lg"></i>
+                            <span>תמונות מצורפות (<span id="editor-photos-count">0</span>)</span>
+                        </label>
+                        <label class="bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-extrabold px-3 py-2 rounded-xl shadow cursor-pointer flex items-center gap-1.5 transition-all">
+                            <i class="ph-bold ph-camera-plus text-base"></i>
+                            <span>הוסף / צלם תמונה</span>
+                            <input type="file" id="edit-photos-input" accept="image/*" multiple class="hidden">
+                        </label>
+                    </div>
+                    <p class="text-[11px] text-slate-500 font-medium">התמונות יישמרו עם הכתובת וייפתחו אך ורק בלחיצה על כפתור הצפייה.</p>
+                    <div id="editor-photos-preview-list" class="hidden flex flex-wrap gap-2 pt-1"></div>
                 </div>
 
                 <!-- Submit / Cancel -->
@@ -787,9 +907,29 @@
                         <i class="ph-bold ph-note-pencil text-blue-600"></i>
                         מלל קבוע על המתחם / המקום:
                     </h4>
-                    <div id="details-notes-box" class="bg-amber-50/80 border-2 border-amber-200 rounded-2xl p-4 text-slate-950 text-sm font-bold whitespace-pre-wrap leading-relaxed min-h-[85px]">
+                    <div id="details-notes-box" class="bg-amber-50/80 border-2 border-amber-200 rounded-2xl p-4 text-slate-950 text-sm font-bold whitespace-pre-wrap leading-relaxed min-h-[75px]">
                         אין מלל נוסף.
                     </div>
+                </div>
+
+                <!-- On-Demand Photo Indicator & Trigger Button (Images open ONLY when clicked) -->
+                <div id="details-photos-indicator-box" class="hidden">
+                    <button type="button" id="open-item-photos-btn"
+                        class="w-full bg-indigo-50 hover:bg-indigo-100 active:scale-95 border-2 border-indigo-300 text-indigo-950 rounded-2xl p-3.5 flex items-center justify-between gap-3 shadow-sm transition-all">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow">
+                                <i class="ph-bold ph-image text-xl"></i>
+                            </span>
+                            <div class="text-right">
+                                <div id="details-photos-badge-title" class="font-black text-sm text-indigo-950">קיימת תמונה מצורפת</div>
+                                <div class="text-[11px] text-indigo-700 font-bold">לחץ כאן לפתיחת התמונה במסך מלא</div>
+                            </div>
+                        </div>
+                        <span class="bg-indigo-600 text-white text-xs font-extrabold px-3 py-1.5 rounded-xl shrink-0 flex items-center gap-1">
+                            <i class="ph-bold ph-eye"></i>
+                            פתח
+                        </span>
+                    </button>
                 </div>
 
                 <!-- Timestamp & Copy -->
@@ -903,6 +1043,39 @@
                     ביטול
                 </button>
             </div>
+        </div>
+    </div>
+
+    <!-- ON-DEMAND FULLSCREEN PHOTO VIEWER MODAL (Opens only when user clicks the photo indicator) -->
+    <div id="photo-viewer-modal" class="hidden fixed inset-0 z-[110] bg-slate-950/95 backdrop-blur-md flex flex-col justify-between p-4">
+        <div class="flex items-center justify-between text-white pt-safe">
+            <div class="flex items-center gap-2">
+                <span class="bg-indigo-600 p-2 rounded-xl">
+                    <i class="ph-bold ph-images text-lg"></i>
+                </span>
+                <div>
+                    <h3 id="photo-viewer-title" class="font-black text-base leading-tight">תמונות מצורפות</h3>
+                    <p id="photo-viewer-counter" class="text-xs text-slate-300 font-bold">תמונה 1 מתוך 1</p>
+                </div>
+            </div>
+            <button type="button" id="close-photo-viewer-btn" class="p-2.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-white">
+                <i class="ph-bold ph-x text-xl"></i>
+            </button>
+        </div>
+
+        <div class="flex-1 flex items-center justify-center my-3 overflow-hidden relative">
+            <img id="photo-viewer-img" src="" alt="תמונה מצורפת" class="max-h-[72dvh] max-w-full object-contain rounded-2xl border-2 border-slate-700 shadow-2xl">
+        </div>
+
+        <div id="photo-viewer-nav-bar" class="pb-safe flex items-center justify-center gap-3">
+            <button type="button" id="photo-prev-btn" class="bg-slate-800 hover:bg-slate-700 text-white font-extrabold px-4 py-2.5 rounded-xl flex items-center gap-1.5 text-xs">
+                <i class="ph-bold ph-caret-right text-base"></i>
+                הקודמת
+            </button>
+            <button type="button" id="photo-next-btn" class="bg-slate-800 hover:bg-slate-700 text-white font-extrabold px-4 py-2.5 rounded-xl flex items-center gap-1.5 text-xs">
+                הבאה
+                <i class="ph-bold ph-caret-left text-base"></i>
+            </button>
         </div>
     </div>
 
@@ -1092,11 +1265,15 @@
             mapMode: 'street',
             additionsDisplayMode: 'all', // 'all' | 'pins_only' | 'hidden'
             showPermanentLabels: true,
+            showCtrLayer: false,
             highlightedItemId: null,
             selectedColor: '#2563eb',
             pendingCoords: null,
             pendingPolygonPoints: null,
+            pendingPhotos: [],
             activeItem: null,
+            viewerPhotos: [],
+            viewerIndex: 0,
             currentFilter: 'all',
             searchFilterText: '',
             isDrawing: false,
@@ -1108,6 +1285,392 @@
             cloudReady: false,
             confirmCallback: null
         };
+
+        // Updated Israel CTR / ATZ Airspace Zones & Official Contact Numbers (AIP Israel / IAA / CAAI)
+        const ISRAEL_CTR_ZONES = [
+            {
+                id: 'ctr_llbg',
+                code: 'LLBG CTR',
+                name: 'CTR נמל תעופה בן-גוריון',
+                typeLabel: 'CTR בינלאומי (LLBG)',
+                altitude: 'קרקע עד 2,500 רגל QNH',
+                lat: 32.0055,
+                lng: 34.8854,
+                radiusKm: 13.5,
+                color: '#dc2626',
+                description: 'מרחב פיקוח אווירי נמל תעופה בן-גוריון. אסורה הטסת רחפנים ללא אישור מראש ממגדל הפיקוח ומרכז תיאום רש"ת.',
+                contacts: [
+                    { label: 'מרכז תיאום אווירי (רש"ת)', phone: '03-9756242', note: 'תיאום פעילות אווירית 24/7' },
+                    { label: 'מודיעין טיס פנים ארצי (AIS)', phone: '03-9756215', note: 'הגשת מרשים ותדרוך' },
+                    { label: 'מחלקת כטב"ם רת"א', phone: '03-9774755', note: 'אישורים מיוחדים וחריגים' }
+                ]
+            },
+            {
+                id: 'ctr_llhz',
+                code: 'LLHZ CTR',
+                name: 'CTR שדה תעופה הרצליה',
+                typeLabel: 'CTR פנים ארצי (LLHZ)',
+                altitude: 'קרקע עד 1,200 רגל QNH',
+                lat: 32.1862,
+                lng: 34.8354,
+                radiusKm: 4.5,
+                color: '#0284c7',
+                description: 'מרחב פיקוח שדה התעופה הרצליה. פעילות אימונים ותעופה כללית ערה בגובה נמוך.',
+                contacts: [
+                    { label: 'מרכז תיאום ותפעול הרצליה', phone: '09-9719578', note: 'תיאום פעילות ומגדל' },
+                    { label: 'אחראי תפעול שדה הרצליה', phone: '09-9719565', note: 'תפעול שוטף' },
+                    { label: 'מודיעין טיס (AIS)', phone: '03-9756215', note: 'משרד תדרוך ותיאום' }
+                ]
+            },
+            {
+                id: 'ctr_llha',
+                code: 'LLHA CTR',
+                name: 'CTR נמל תעופה חיפה',
+                typeLabel: 'CTR בינלאומי/פנים ארצי (LLHA)',
+                altitude: 'קרקע עד 2,000 רגל QNH',
+                lat: 32.8094,
+                lng: 35.0431,
+                radiusKm: 6.5,
+                color: '#059669',
+                description: 'מרחב פיקוח נמל תעופה חיפה ומפרץ חיפה. חובה לתאם כל פעילות כטב"ם/רחפן מראש.',
+                contacts: [
+                    { label: 'מגדל פיקוח חיפה', phone: '04-8729361', note: 'קו חירום ותיאום מגדל' },
+                    { label: 'הנהלת שדה תעופה חיפה', phone: '04-8476120', note: 'מנהל שדה ותפעול' },
+                    { label: 'מודיעין טיס פנים ארצי', phone: '03-9756215', note: 'תיאום מרשים' }
+                ]
+            },
+            {
+                id: 'ctr_llrp',
+                code: 'LLRP CTR',
+                name: 'CTR שדה תעופה ראש פינה (מחניים)',
+                typeLabel: 'CTR פנים ארצי (LLRP)',
+                altitude: 'קרקע עד 3,000 רגל QNH',
+                lat: 32.9808,
+                lng: 35.5719,
+                radiusKm: 6.5,
+                color: '#d97706',
+                description: 'מרחב פיקוח שדה תעופה ראש פינה (ע"ש יצחק בן יעקב) וגזרת עמק החולה.',
+                contacts: [
+                    { label: 'מגדל פיקוח ראש פינה', phone: '04-6136210', note: 'קשר ישיר למגדל הפיקוח' },
+                    { label: 'הנהלת שדה ראש פינה', phone: '04-6136200', note: 'משרדי השדה ותפעול' },
+                    { label: 'מודיעין טיס פנים ארצי', phone: '03-9756215', note: 'מרכז תיאום' }
+                ]
+            },
+            {
+                id: 'ctr_ller',
+                code: 'LLER CTR',
+                name: 'CTR נמל תעופה רמון (אילת)',
+                typeLabel: 'CTR בינלאומי (LLER)',
+                altitude: 'קרקע עד 3,500 רגל QNH',
+                lat: 29.7236,
+                lng: 35.0114,
+                radiusKm: 11.0,
+                color: '#e11d48',
+                description: 'מרחב פיקוח נמל תעופה הבינלאומי רמון (תמנע) וצפון הערבה הדרומית.',
+                contacts: [
+                    { label: 'מגדל פיקוח רמון', phone: '08-6505669', note: 'תיאום פיקוח אווירי' },
+                    { label: 'מרכז תיאום רש"ת', phone: '03-9756242', note: 'אישור מרחב אווירי' },
+                    { label: 'פניות ותפעול שדות פנים ארציים', phone: '03-9758303', note: 'רשות שדות התעופה' }
+                ]
+            },
+            {
+                id: 'atz_llmg',
+                code: 'ATZ מגידו',
+                name: 'ATZ מנחת מגידו',
+                typeLabel: 'אזור תנועה בשדה (ATZ) / בקרת יב"א',
+                altitude: 'קרקע עד 1,400 רגל QNH',
+                lat: 32.5972,
+                lng: 35.2286,
+                radiusKm: 4.5,
+                color: '#ea580c',
+                description: 'אזור תנועה במנחת מגידו (עמק יזרעאל). מושפע ממרחב בקרה (יב"א) ומגישת מכשירים של רמת דוד.',
+                contacts: [
+                    { label: 'יחידת הבקרה האווירית (יב"א)', phone: '08-9723407', note: 'תיאום מרחב שאינו תחת CTR שדה' },
+                    { label: 'מפעיל מנחת מגידו', phone: '04-6591502', note: 'תיאום פעילות במנחת' },
+                    { label: 'מודיעין טיס פנים ארצי (AIS)', phone: '03-9756215', note: 'בדיקת נוטאמים ופעילות' }
+                ]
+            },
+            {
+                id: 'atz_lley',
+                code: 'ATZ שדה תימן',
+                name: 'ATZ שדה תימן (באר שבע)',
+                typeLabel: 'אזור תנועה בשדה (ATZ)',
+                altitude: 'קרקע עד 1,500 רגל QNH',
+                lat: 31.2875,
+                lng: 34.7228,
+                radiusKm: 5.0,
+                color: '#0891b2',
+                description: 'אזור תנועה שדה תימן (צפון-מערב לבאר שבע). פעילות תעופה קלה, דאייה וצניחה.',
+                contacts: [
+                    { label: 'מפעיל שדה תימן', phone: '08-6430038', note: 'תיאום המראות/רחפנים' },
+                    { label: 'יחידת הבקרה האווירית (יב"א)', phone: '08-9723407', note: 'תיאום מרחב שאינו מכוסה ב-CTR' },
+                    { label: 'מודיעין טיס פנים ארצי (AIS)', phone: '03-9756215', note: 'מרכז תדרוך ותיאום' }
+                ]
+            },
+            {
+                id: 'ctr_llrd',
+                code: 'CTR רמת דוד',
+                name: 'CTR רמת דוד (אזור אסור לטיסה)',
+                typeLabel: 'CTR בסיס חיל האוויר / אזור אסור לטיסה',
+                altitude: 'קרקע עד 4,000 רגל QNH',
+                lat: 32.6651,
+                lng: 35.1795,
+                radiusKm: 9.5,
+                color: '#2563eb',
+                description: 'מרחב פיקוח ואזור אסור לטיסה רמת דוד (עמק יזרעאל). חל איסור מוחלט להטיס ללא אישור ותיאום מראש מול מגדל רמת דוד ויחידת הבקרה האווירית.',
+                contacts: [
+                    { label: 'מגדל / תיאום רמת דוד', phone: '04-6092960', note: 'קו עדכני ליצירת קשר ותיאום' },
+                    { label: 'יחידת הבקרה האווירית (יב"א)', phone: '08-9723407', note: 'תיאום בקרה אווירית מרחבית' },
+                    { label: 'מודיעין טיס פנים ארצי', phone: '03-9756215', note: 'בירור הגבלות ומרשים' }
+                ]
+            },
+            {
+                id: 'yaba_meron',
+                code: 'יב"א צפון (506)',
+                name: 'יחידת הבקרה האווירית (יב"א) - מרחב צפון',
+                typeLabel: 'מרחב יחידת בקרה אווירית (יב"א)',
+                altitude: 'כל המרחב הצפוני שאינו תחת CTR אחר',
+                lat: 33.0005,
+                lng: 35.4050,
+                radiusKm: 11.5,
+                color: '#7c3aed',
+                description: 'מרחב יחידת הבקרה האווירית (יב"א) האחראי על כל האזורים בצפון שאינם מכוסים על ידי CTR של שדה תעופה.',
+                contacts: [
+                    { label: 'יחידת הבקרה האווירית (יב"א)', phone: '08-9723407', note: 'קו תיאום למקומות ללא CTR אחר' },
+                    { label: 'מרכז תיאום אווירי (רש"ת)', phone: '03-9756242', note: 'תיאום טיסות וכטב"ם' },
+                    { label: 'מודיעין טיס פנים ארצי (AIS)', phone: '03-9756215', note: 'משרד תדרוך ותיאום' }
+                ]
+            },
+            {
+                id: 'yaba_mitzpe',
+                code: 'יב"א דרום (509)',
+                name: 'יחידת הבקרה האווירית (יב"א) - מרחב דרום ומרכז',
+                typeLabel: 'מרחב יחידת בקרה אווירית (יב"א)',
+                altitude: 'כל המרחב הדרומי/מרכזי שאינו תחת CTR אחר',
+                lat: 30.6350,
+                lng: 34.7850,
+                radiusKm: 13.0,
+                color: '#9333ea',
+                description: 'מרחב יחידת הבקרה האווירית (יב"א) האחראי על כל האזורים בדרום ובמרכז שאינם מכוסים על ידי CTR של שדה תעופה.',
+                contacts: [
+                    { label: 'יחידת הבקרה האווירית (יב"א)', phone: '08-9723407', note: 'קו תיאום למקומות ללא CTR אחר' },
+                    { label: 'מרכז תיאום אווירי (רש"ת)', phone: '03-9756242', note: 'תיאום טיסות וכטב"ם' },
+                    { label: 'מודיעין טיס פנים ארצי (AIS)', phone: '03-9756215', note: 'משרד תדרוך ותיאום' }
+                ]
+            },
+            {
+                id: 'ctr_lltn',
+                code: 'CTR תל נוף / פלמחים',
+                name: 'CTR תל נוף / פלמחים (צבאי)',
+                typeLabel: 'CTR בסיס חיל האוויר / יב"א',
+                altitude: 'קרקע עד 3,500 רגל QNH',
+                lat: 31.8394,
+                lng: 34.8219,
+                radiusKm: 9.0,
+                color: '#db2777',
+                description: 'מרחב פיקוח צבאי תל נוף ופלמחים (שפלת יהודה וחוף מרכז) — תחת בקרת יב"א. חובה לתאם כל פעילות אווירית.',
+                contacts: [
+                    { label: 'יחידת הבקרה האווירית (יב"א)', phone: '08-9723407', note: 'תיאום בקרת יב"א (לא תחת CTR אזרחי)' },
+                    { label: 'מרכז תיאום אווירי', phone: '03-9756242', note: 'תיאום מרחב מרכז/דרום' },
+                    { label: 'מודיעין טיס פנים ארצי', phone: '03-9756215', note: 'משרד תדרוך ותיאום' }
+                ]
+            },
+            {
+                id: 'ctr_llhb',
+                code: 'CTR חצרים / נבטים',
+                name: 'CTR חצרים / נבטים (צבאי)',
+                typeLabel: 'CTR בסיס חיל האוויר / יב"א',
+                altitude: 'קרקע עד 4,000 רגל QNH',
+                lat: 31.2336,
+                lng: 34.6625,
+                radiusKm: 10.5,
+                color: '#4f46e5',
+                description: 'מרחב פיקוח צבאי חצרים ונבטים (צפון הנגב) — תחת בקרת יב"א. אסורה הטסה ללא אישור ותיאום מראש.',
+                contacts: [
+                    { label: 'יחידת הבקרה האווירית (יב"א)', phone: '08-9723407', note: 'תיאום בקרת יב"א (לא תחת CTR אזרחי)' },
+                    { label: 'מרכז תיאום אווירי', phone: '03-9756242', note: 'תיאום מרחב דרום' },
+                    { label: 'מודיעין טיס פנים ארצי', phone: '03-9756215', note: 'משרד תדרוך ותיאום' }
+                ]
+            },
+            {
+                id: 'ctr_llov',
+                code: 'CTR עובדה',
+                name: 'CTR עובדה (צבאי/יב"א)',
+                typeLabel: 'CTR מרחב עובדה / יב"א',
+                altitude: 'קרקע עד 4,500 רגל QNH',
+                lat: 29.9403,
+                lng: 34.9358,
+                radiusKm: 10.0,
+                color: '#0d9488',
+                description: 'מרחב פיקוח שדה עובדה (דרום הנגב) — תחת בקרת יב"א.',
+                contacts: [
+                    { label: 'יחידת הבקרה האווירית (יב"א)', phone: '08-9723407', note: 'תיאום בקרת יב"א (לא תחת CTR אזרחי)' },
+                    { label: 'מרכז תיאום אווירי', phone: '03-9756242', note: 'תיאום מרחב דרום' },
+                    { label: 'מודיעין טיס פנים ארצי', phone: '03-9756215', note: 'משרד תדרוך ותיאום' }
+                ]
+            }
+        ];
+
+        let ctrMarkersList = [];
+
+        function createCirclePolygonCoords(lat, lng, radiusKm, points = 64) {
+            const coords = [];
+            const latOffset = radiusKm / 111.32;
+            const lngOffset = radiusKm / (111.32 * Math.cos((lat * Math.PI) / 180));
+            for (let i = 0; i <= points; i++) {
+                const angle = (i / points) * Math.PI * 2;
+                coords.push([
+                    lng + lngOffset * Math.cos(angle),
+                    lat + latOffset * Math.sin(angle)
+                ]);
+            }
+            return [coords];
+        }
+
+        function renderCtrLayer() {
+            ctrMarkersList.forEach(m => m.remove());
+            ctrMarkersList = [];
+
+            if (!mapLoaded || !map) return;
+            const ctrSrc = map.getSource('ctr-airspaces');
+            if (!ctrSrc) return;
+
+            if (!state.showCtrLayer) {
+                ctrSrc.setData({ type: 'FeatureCollection', features: [] });
+                return;
+            }
+
+            const features = ISRAEL_CTR_ZONES.map(zone => ({
+                type: 'Feature',
+                properties: {
+                    id: zone.id,
+                    code: zone.code,
+                    name: zone.name,
+                    color: zone.color
+                },
+                geometry: {
+                    type: 'Polygon',
+                    coordinates: createCirclePolygonCoords(zone.lat, zone.lng, zone.radiusKm)
+                }
+            }));
+
+            ctrSrc.setData({ type: 'FeatureCollection', features });
+
+            ISRAEL_CTR_ZONES.forEach(zone => {
+                const primaryPhone = zone.contacts[0] ? zone.contacts[0].phone : '';
+                const el = document.createElement('div');
+                el.className = 'ctr-map-label';
+                el.style.backgroundColor = zone.color || '#dc2626';
+                el.style.borderColor = '#ffffff';
+                el.innerHTML = `<i class="ph-bold ph-airplane-tilt text-amber-200"></i><span>${escapeHtml(zone.code)}</span>${primaryPhone ? `<span dir="ltr" class="bg-black/35 px-1.5 py-0.2 rounded text-[10px] font-mono text-white">${escapeHtml(primaryPhone)}</span>` : ''}`;
+                el.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    openCtrDetailsModal(zone.id);
+                });
+
+                const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+                    .setLngLat([zone.lng, zone.lat])
+                    .addTo(map);
+                ctrMarkersList.push(marker);
+            });
+        }
+
+        function openCtrDetailsModal(zoneId) {
+            const zone = ISRAEL_CTR_ZONES.find(z => z.id === zoneId) || ISRAEL_CTR_ZONES[0];
+            if (!zone) return;
+
+            const headerEl = document.querySelector('#ctr-details-modal > div > div:first-child');
+            if (headerEl && zone.color) {
+                headerEl.style.backgroundColor = zone.color;
+            }
+
+            document.getElementById('ctr-modal-badge').textContent = zone.typeLabel || 'מרחב פיקוח אווירי (CTR)';
+            document.getElementById('ctr-modal-title').textContent = `${zone.name} (${zone.code})`;
+            document.getElementById('ctr-modal-altitude').textContent = `תקרת גובה: ${zone.altitude}`;
+            document.getElementById('ctr-modal-desc').textContent = zone.description;
+
+            const contactsContainer = document.getElementById('ctr-contacts-list');
+            contactsContainer.innerHTML = '';
+
+            zone.contacts.forEach(c => {
+                const cleanDigits = c.phone.replace(/\D/g, '');
+                const telHref = `tel:${cleanDigits}`;
+                const card = document.createElement('div');
+                card.className = 'bg-white border-2 border-slate-200 rounded-2xl p-3 flex items-center justify-between gap-2 shadow-sm';
+                card.innerHTML = `
+                    <div class="min-w-0">
+                        <div class="font-black text-sm text-slate-950 truncate">${escapeHtml(c.label)}</div>
+                        <div class="text-[11px] text-slate-500 font-bold truncate">${escapeHtml(c.note || '')}</div>
+                        <div dir="ltr" class="text-sm font-mono font-black text-rose-700 mt-0.5 text-right">${escapeHtml(c.phone)}</div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <a href="${telHref}" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-extrabold text-xs px-3 py-2.5 rounded-xl shadow flex items-center gap-1">
+                            <i class="ph-fill ph-phone text-base"></i>
+                            חייג
+                        </a>
+                        <button type="button" class="copy-ctr-phone-btn bg-slate-100 hover:bg-slate-200 text-slate-800 p-2.5 rounded-xl border border-slate-300" title="העתק מספר">
+                            <i class="ph-bold ph-copy text-base"></i>
+                        </button>
+                    </div>
+                `;
+                card.querySelector('.copy-ctr-phone-btn').addEventListener('click', () => {
+                    const tempInput = document.createElement('input');
+                    tempInput.value = c.phone;
+                    document.body.appendChild(tempInput);
+                    tempInput.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(tempInput);
+                    showToast(`המספר ${c.phone} הועתק ללוח`);
+                });
+                contactsContainer.appendChild(card);
+            });
+
+            const quickSelect = document.getElementById('ctr-quick-select');
+            if (quickSelect) {
+                quickSelect.innerHTML = ISRAEL_CTR_ZONES.map(z =>
+                    `<option value="${z.id}" ${z.id === zone.id ? 'selected' : ''}>${escapeHtml(z.name)} (${escapeHtml(z.code)})</option>`
+                ).join('');
+            }
+
+            document.getElementById('ctr-details-modal').classList.remove('hidden');
+        }
+
+        function closeCtrDetailsModal() {
+            document.getElementById('ctr-details-modal').classList.add('hidden');
+        }
+
+        // Compress uploaded image smoothly so it fits well in cloud & local storage
+        function compressImageFileToDataUrl(file, maxSide = 1100, quality = 0.74) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        let w = img.width;
+                        let h = img.height;
+                        if (w > maxSide || h > maxSide) {
+                            if (w >= h) {
+                                h = Math.round((h * maxSide) / w);
+                                w = maxSide;
+                            } else {
+                                w = Math.round((w * maxSide) / h);
+                                h = maxSide;
+                            }
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, w, h);
+                        resolve(canvas.toDataURL('image/jpeg', quality));
+                    };
+                    img.onerror = reject;
+                    img.src = ev.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
 
         let map = null;
         let mapLoaded = false;
@@ -1133,6 +1696,61 @@
         function formatDistanceHebrew(meters) {
             if (meters >= 1000) return `${(meters / 1000).toFixed(2)} ק"מ`;
             return `${Math.round(meters)} מ'`;
+        }
+
+        function latLngToUTM(lat, lng) {
+            const a = 6378137.0;
+            const f = 1 / 298.257223563;
+            const k0 = 0.9996;
+            const e2 = f * (2 - f);
+            const ep2 = e2 / (1 - e2);
+
+            const zoneNumber = Math.floor((lng + 180) / 6) + 1;
+            const bands = 'CDEFGHJKLMNPQRSTUVWXX';
+            const bandIndex = Math.max(0, Math.min(bands.length - 1, Math.floor((lat + 80) / 8)));
+            const zoneLetter = (lat >= -80 && lat <= 84) ? bands[bandIndex] : '';
+
+            const latRad = (lat * Math.PI) / 180;
+            const lngRad = (lng * Math.PI) / 180;
+            const lngOrigin = ((zoneNumber - 1) * 6 - 180 + 3) * (Math.PI / 180);
+
+            const N = a / Math.sqrt(1 - e2 * Math.sin(latRad) ** 2);
+            const T = Math.tan(latRad) ** 2;
+            const C = ep2 * Math.cos(latRad) ** 2;
+            const A = Math.cos(latRad) * (lngRad - lngOrigin);
+
+            const M = a * (
+                (1 - e2 / 4 - (3 * e2 ** 2) / 64 - (5 * e2 ** 3) / 256) * latRad
+                - ((3 * e2) / 8 + (3 * e2 ** 2) / 32 + (45 * e2 ** 3) / 1024) * Math.sin(2 * latRad)
+                + ((15 * e2 ** 2) / 256 + (45 * e2 ** 3) / 1024) * Math.sin(4 * latRad)
+                - ((35 * e2 ** 3) / 3072) * Math.sin(6 * latRad)
+            );
+
+            const easting = Math.round(
+                k0 * N * (
+                    A
+                    + ((1 - T + C) * A ** 3) / 6
+                    + ((5 - 18 * T + T ** 2 + 72 * C - 58 * ep2) * A ** 5) / 120
+                ) + 500000.0
+            );
+
+            let northingVal = k0 * (
+                M + N * Math.tan(latRad) * (
+                    A ** 2 / 2
+                    + ((5 - T + 9 * C + 4 * C ** 2) * A ** 4) / 24
+                    + ((61 - 58 * T + T ** 2 + 600 * C - 330 * ep2) * A ** 6) / 720
+                )
+            );
+            if (lat < 0) northingVal += 10000000.0;
+            const northing = Math.round(northingVal);
+            const northing6 = String(northing % 1000000).padStart(6, '0');
+
+            return {
+                zone: `${zoneNumber}${zoneLetter}`,
+                easting,
+                northing: northing6,
+                formatted: `${zoneNumber}${zoneLetter} ${easting} ${northing6}`
+            };
         }
 
         function getPolygonCenter(latlngs) {
@@ -1824,6 +2442,10 @@
                         type: 'geojson',
                         data: { type: 'FeatureCollection', features: [] }
                     },
+                    'ctr-airspaces': {
+                        type: 'geojson',
+                        data: { type: 'FeatureCollection', features: [] }
+                    },
                     'active-draw': {
                         type: 'geojson',
                         data: { type: 'FeatureCollection', features: [] }
@@ -1890,6 +2512,24 @@
                         paint: {
                             'line-color': ['case', ['==', ['get', 'highlighted'], true], '#f59e0b', ['coalesce', ['get', 'color'], '#2563eb']],
                             'line-width': ['case', ['==', ['get', 'highlighted'], true], 4.5, 2.5]
+                        }
+                    },
+                    {
+                        id: 'ctr-airspaces-fill',
+                        type: 'fill',
+                        source: 'ctr-airspaces',
+                        paint: {
+                            'fill-color': ['coalesce', ['get', 'color'], '#dc2626'],
+                            'fill-opacity': 0.28
+                        }
+                    },
+                    {
+                        id: 'ctr-airspaces-outline',
+                        type: 'line',
+                        source: 'ctr-airspaces',
+                        paint: {
+                            'line-color': ['coalesce', ['get', 'color'], '#dc2626'],
+                            'line-width': 3.5
                         }
                     },
                     {
@@ -1962,6 +2602,10 @@
                 if (coordsEl) {
                     coordsEl.textContent = `${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`;
                 }
+                const utmEl = document.getElementById('center-utm-text');
+                if (utmEl) {
+                    utmEl.textContent = latLngToUTM(c.lat, c.lng).formatted;
+                }
 
                 const bearing = map.getBearing();
                 const needle = document.getElementById('compass-needle-icon');
@@ -2012,11 +2656,15 @@
                 }
 
                 const hits = map.queryRenderedFeatures(e.point, {
-                    layers: ['saved-polygons-fill', 'saved-polygons-outline']
+                    layers: ['saved-polygons-fill', 'saved-polygons-outline', 'ctr-airspaces-fill', 'ctr-airspaces-outline']
                 });
                 if (hits && hits.length > 0) {
-                    const hitId = hits[0].properties && hits[0].properties.id;
-                    const found = state.items.find(it => it.id === hitId);
+                    const hitProps = hits[0].properties || {};
+                    if (hits[0].layer && hits[0].layer.id.startsWith('ctr-airspaces')) {
+                        openCtrDetailsModal(hitProps.id);
+                        return;
+                    }
+                    const found = state.items.find(it => it.id === hitProps.id);
                     if (found) {
                         focusOnSavedItem(found, true);
                     }
@@ -2027,6 +2675,7 @@
                 mapLoaded = true;
                 updateCenterAndCompass();
                 renderAll();
+                renderCtrLayer();
             });
         }
 
@@ -2351,6 +3000,7 @@
 
             filtered.forEach(item => {
                 const isPoly = item.type === 'polygon';
+                const photoCount = Array.isArray(item.photos) ? item.photos.length : 0;
                 const card = document.createElement('div');
                 card.className = 'saved-item-card bg-white rounded-2xl p-3.5 border-2 border-slate-200 hover:border-blue-500 shadow-sm cursor-pointer transition-all flex items-start justify-between gap-3';
                 card.innerHTML = `
@@ -2359,7 +3009,10 @@
                             <i class="ph-bold ph-${isPoly ? 'polygon' : (item.icon || 'map-pin')} text-xl"></i>
                         </div>
                         <div class="min-w-0">
-                            <div class="font-black text-sm text-slate-950 truncate">${escapeHtml(item.title)}</div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="font-black text-sm text-slate-950 truncate">${escapeHtml(item.title)}</span>
+                                ${photoCount > 0 ? `<span class="inline-flex items-center gap-0.5 text-[10px] font-extrabold bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded-md shrink-0"><i class="ph-bold ph-image"></i>${photoCount}</span>` : ''}
+                            </div>
                             <div class="text-xs text-slate-500 font-bold truncate">${escapeHtml(item.address || (isPoly ? `${item.dunam || 0} דונם` : ''))}</div>
                             ${item.notes ? `<div class="text-xs text-slate-700 mt-1 line-clamp-2 bg-amber-50 px-2 py-1 rounded-lg border border-amber-200/80">${escapeHtml(item.notes)}</div>` : ''}
                         </div>
@@ -2374,6 +3027,60 @@
         // ==========================================
         // 9. MODALS, HELPERS & SHARE LOCATION
         // ==========================================
+        function renderEditorPhotosList() {
+            const countEl = document.getElementById('editor-photos-count');
+            const listEl = document.getElementById('editor-photos-preview-list');
+            if (!countEl || !listEl) return;
+
+            countEl.textContent = state.pendingPhotos.length;
+            listEl.innerHTML = '';
+
+            if (state.pendingPhotos.length === 0) {
+                listEl.classList.add('hidden');
+                return;
+            }
+            listEl.classList.remove('hidden');
+
+            state.pendingPhotos.forEach((photoUrl, idx) => {
+                const chip = document.createElement('div');
+                chip.className = 'bg-white border-2 border-indigo-200 rounded-xl px-2.5 py-1.5 flex items-center gap-2 text-xs font-extrabold text-indigo-950 shadow-sm';
+                chip.innerHTML = `
+                    <i class="ph-bold ph-image text-indigo-600 text-base"></i>
+                    <span>תמונה ${idx + 1}</span>
+                    <button type="button" data-idx="${idx}" class="remove-photo-chip-btn text-rose-600 hover:text-rose-800 p-0.5 rounded" title="הסר תמונה">
+                        <i class="ph-bold ph-trash text-sm"></i>
+                    </button>
+                `;
+                chip.querySelector('.remove-photo-chip-btn').addEventListener('click', () => {
+                    state.pendingPhotos.splice(idx, 1);
+                    renderEditorPhotosList();
+                });
+                listEl.appendChild(chip);
+            });
+        }
+
+        function openPhotoViewer(photos, title, startIndex = 0) {
+            if (!Array.isArray(photos) || photos.length === 0) return;
+            state.viewerPhotos = photos;
+            state.viewerIndex = Math.max(0, Math.min(startIndex, photos.length - 1));
+            document.getElementById('photo-viewer-title').textContent = title || 'תמונות מצורפות';
+            updatePhotoViewerFrame();
+            document.getElementById('photo-viewer-modal').classList.remove('hidden');
+        }
+
+        function updatePhotoViewerFrame() {
+            const total = state.viewerPhotos.length;
+            const idx = state.viewerIndex;
+            document.getElementById('photo-viewer-img').src = state.viewerPhotos[idx];
+            document.getElementById('photo-viewer-counter').textContent = `תמונה ${idx + 1} מתוך ${total}`;
+            document.getElementById('photo-viewer-nav-bar').classList.toggle('hidden', total <= 1);
+        }
+
+        function closePhotoViewer() {
+            document.getElementById('photo-viewer-modal').classList.add('hidden');
+            document.getElementById('photo-viewer-img').src = '';
+        }
+
         function openSidebar() {
             document.getElementById('items-drawer').classList.remove('translate-x-full');
         }
@@ -2421,6 +3128,8 @@
             state.selectedColor = opts.color || (isPoly ? '#d97706' : '#2563eb');
             state.pendingCoords = opts.latlng || null;
             state.pendingPolygonPoints = opts.latlngs || null;
+            state.pendingPhotos = Array.isArray(opts.photos) ? [...opts.photos] : [];
+            renderEditorPhotosList();
 
             document.getElementById('modal-title').textContent = isPoly ? 'הגדרת שם ומלל למתחם' : 'שמירת כתובת ומלל במפה';
             document.getElementById('title-field-label').textContent = isPoly ? 'שם המתחם (יוצג קבוע על המפה) *' : 'שם המקום / הכתובת *';
@@ -2472,6 +3181,19 @@
                 metricsBox.classList.remove('hidden');
             } else {
                 metricsBox.classList.add('hidden');
+            }
+
+            // Show indicator badge if photos exist (images stay closed until user clicks)
+            const photosBox = document.getElementById('details-photos-indicator-box');
+            const photosTitle = document.getElementById('details-photos-badge-title');
+            const itemPhotos = Array.isArray(item.photos) ? item.photos : [];
+            if (itemPhotos.length > 0) {
+                photosTitle.textContent = itemPhotos.length === 1
+                    ? 'קיימת תמונה מצורפת לכתובת זו'
+                    : `קיימות ${itemPhotos.length} תמונות מצורפות לכתובת זו`;
+                photosBox.classList.remove('hidden');
+            } else {
+                photosBox.classList.add('hidden');
             }
 
             const coords = isPoly ? getPolygonCenter(item.latlngs) : item.latlng;
@@ -3152,6 +3874,15 @@
                 showToast(`קואורדינטות הצלב הועתקו: ${coordsText}`);
             });
 
+            // Center Crosshair UTM Coordinates Copy
+            document.getElementById('center-utm-pill').addEventListener('click', () => {
+                if (!map) return;
+                const c = map.getCenter();
+                const utmText = latLngToUTM(c.lat, c.lng).formatted;
+                copyTextToClipboardSafe(utmText);
+                showToast(`נ.צ. UTM הועתק: ${utmText}`);
+            });
+
             // Distance Measurement Button & Controls
             document.getElementById('measure-distance-btn').addEventListener('click', () => {
                 if (state.isMeasuring) {
@@ -3428,6 +4159,44 @@ service cloud.firestore {
                 }
             });
 
+            // Toggle CTR Airspace Layer
+            document.getElementById('toggle-ctr-btn').addEventListener('click', () => {
+                state.showCtrLayer = !state.showCtrLayer;
+                const btn = document.getElementById('toggle-ctr-btn');
+                const btnText = document.getElementById('ctr-btn-text');
+                const btnIcon = document.getElementById('ctr-icon');
+
+                if (state.showCtrLayer) {
+                    btn.classList.remove('bg-white', 'text-slate-950', 'border-slate-300');
+                    btn.classList.add('bg-rose-700', 'text-white', 'border-rose-500');
+                    if (btnText) btnText.textContent = 'CTR: פעיל';
+                    if (btnIcon) btnIcon.className = 'ph-bold ph-airplane-tilt text-xl text-amber-300';
+                    renderCtrLayer();
+                    showToast('שכבת אזורי טיסה CTR הופעלה — הקש על אזור לפרטי קשר', 'info');
+                } else {
+                    btn.classList.add('bg-white', 'text-slate-950', 'border-slate-300');
+                    btn.classList.remove('bg-rose-700', 'text-white', 'border-rose-500');
+                    if (btnText) btnText.textContent = 'CTR: כבוי';
+                    if (btnIcon) btnIcon.className = 'ph-bold ph-airplane-tilt text-xl text-rose-600';
+                    renderCtrLayer();
+                    closeCtrDetailsModal();
+                    showToast('שכבת אזורי טיסה CTR הוסתרה', 'info');
+                }
+            });
+
+            document.getElementById('close-ctr-modal-btn').addEventListener('click', closeCtrDetailsModal);
+            document.getElementById('ctr-details-modal').addEventListener('click', (e) => {
+                if (e.target.id === 'ctr-details-modal') closeCtrDetailsModal();
+            });
+            document.getElementById('ctr-quick-select').addEventListener('change', (e) => {
+                const selectedId = e.target.value;
+                const targetZone = ISRAEL_CTR_ZONES.find(z => z.id === selectedId);
+                if (targetZone && map) {
+                    map.flyTo({ center: [targetZone.lng, targetZone.lat], zoom: 11.5, duration: 700 });
+                    openCtrDetailsModal(targetZone.id);
+                }
+            });
+
             // GPS Locate (High-accuracy live GPS fix using watchPosition + filters out coarse IP-based locations)
             document.getElementById('gps-locate-btn').addEventListener('click', () => {
                 if (!navigator.geolocation) {
@@ -3604,6 +4373,7 @@ service cloud.firestore {
             });
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
+                    closePhotoViewer();
                     closeEditorModal();
                     closeDetailsModal();
                     closeShareLocationModal();
@@ -3611,6 +4381,44 @@ service cloud.firestore {
                     document.getElementById('confirm-modal').classList.add('hidden');
                     document.getElementById('sync-modal').style.display = 'none';
                 }
+            });
+
+            // Photo Upload in Editor & Fullscreen Viewer Controls
+            document.getElementById('edit-photos-input').addEventListener('change', async (e) => {
+                const files = Array.from(e.target.files || []);
+                if (files.length === 0) return;
+                const remainingSlots = Math.max(0, 4 - state.pendingPhotos.length);
+                if (remainingSlots === 0) {
+                    showToast('ניתן לצרף עד 4 תמונות לכל כתובת', 'warning');
+                    e.target.value = '';
+                    return;
+                }
+                showToast('מעבד ושומר תמונה...', 'info');
+                for (const file of files.slice(0, remainingSlots)) {
+                    try {
+                        const compressed = await compressImageFileToDataUrl(file);
+                        state.pendingPhotos.push(compressed);
+                    } catch (err) {}
+                }
+                renderEditorPhotosList();
+                showToast('התמונה צורפה! לחץ "שמור קבוע באתר" לסיום');
+                e.target.value = '';
+            });
+
+            document.getElementById('open-item-photos-btn').addEventListener('click', () => {
+                if (!state.activeItem || !Array.isArray(state.activeItem.photos)) return;
+                openPhotoViewer(state.activeItem.photos, state.activeItem.title, 0);
+            });
+            document.getElementById('close-photo-viewer-btn').addEventListener('click', closePhotoViewer);
+            document.getElementById('photo-prev-btn').addEventListener('click', () => {
+                if (state.viewerPhotos.length <= 1) return;
+                state.viewerIndex = (state.viewerIndex - 1 + state.viewerPhotos.length) % state.viewerPhotos.length;
+                updatePhotoViewerFrame();
+            });
+            document.getElementById('photo-next-btn').addEventListener('click', () => {
+                if (state.viewerPhotos.length <= 1) return;
+                state.viewerIndex = (state.viewerIndex + 1) % state.viewerPhotos.length;
+                updatePhotoViewerFrame();
             });
             document.getElementById('share-loc-note-input').addEventListener('input', () => {
                 updateShareModalLinks();
@@ -3687,6 +4495,7 @@ service cloud.firestore {
                     title,
                     address,
                     notes,
+                    photos: [...state.pendingPhotos],
                     color: state.selectedColor,
                     icon,
                     updatedAt: Date.now()
