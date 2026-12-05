@@ -482,10 +482,12 @@
 
         <!-- Status Pill & Mobile Compass Reset -->
         <div class="pointer-events-auto self-end md:self-auto flex items-center gap-1.5 sm:gap-2 flex-wrap justify-end">
-            <!-- Center Crosshair Live UTM Pill (Compact in top bar so map stays 100% unobstructed; click to copy) -->
-            <button id="center-utm-pill" title="העתק קואורדינטות UTM של מרכז הצלב" dir="ltr" class="bg-slate-900/95 hover:bg-slate-800 active:scale-95 text-amber-300 border-2 border-slate-700 rounded-xl px-2 py-1.5 shadow-lg flex items-center gap-1 text-[10px] sm:text-xs font-mono font-extrabold transition-all">
+            <!-- Center Crosshair Live UTM + Elevation (Feet ASL) Pill -->
+            <button id="center-utm-pill" title="העתק נ.צ. UTM וגובה מעפ&quot;י (ברגל)" dir="ltr" class="bg-slate-900/95 hover:bg-slate-800 active:scale-95 text-amber-300 border-2 border-slate-700 rounded-xl px-2 py-1.5 shadow-lg flex items-center gap-1.5 text-[10px] sm:text-xs font-mono font-extrabold transition-all">
                 <span class="text-[9px] text-slate-400 font-sans font-black">UTM</span>
                 <span id="center-utm-text">36S 709561 516725</span>
+                <span class="text-slate-600">|</span>
+                <span id="center-elev-text" dir="rtl" class="text-sky-300 font-sans">--- גובה מעפ"י</span>
             </button>
 
             <!-- Center Crosshair Live Coordinates Pill (Click to copy Lat/Lng) -->
@@ -2817,6 +2819,7 @@
                 if (utmEl) {
                     utmEl.textContent = latLngToUTM(c.lat, c.lng).formatted;
                 }
+                scheduleElevationLookup(c.lat, c.lng);
 
                 const bearing = map.getBearing();
                 const needle = document.getElementById('compass-needle-icon');
@@ -2828,6 +2831,38 @@
                     const normDeg = Math.round(((bearing % 360) + 360) % 360);
                     degText.textContent = `${normDeg}°`;
                 }
+            }
+
+            let elevationDebounceTimer = null;
+            let lastElevationReqId = 0;
+            const elevationCache = new Map();
+
+            function scheduleElevationLookup(lat, lng) {
+                const elevEl = document.getElementById('center-elev-text');
+                if (!elevEl) return;
+
+                const cacheKey = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+                if (elevationCache.has(cacheKey)) {
+                    elevEl.textContent = `${elevationCache.get(cacheKey)} גובה מעפ"י`;
+                    return;
+                }
+
+                clearTimeout(elevationDebounceTimer);
+                elevationDebounceTimer = setTimeout(async () => {
+                    const reqId = ++lastElevationReqId;
+                    try {
+                        const res = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lat.toFixed(5)}&longitude=${lng.toFixed(5)}`);
+                        if (!res.ok || reqId !== lastElevationReqId) return;
+                        const data = await res.json();
+                        if (reqId !== lastElevationReqId) return;
+                        const meters = Array.isArray(data.elevation) ? data.elevation[0] : data.elevation;
+                        if (typeof meters === 'number' && !Number.isNaN(meters)) {
+                            const feet = Math.round(meters * 3.28084);
+                            elevationCache.set(cacheKey, feet);
+                            elevEl.textContent = `${feet} גובה מעפ"י`;
+                        }
+                    } catch (e) {}
+                }, 260);
             }
 
             map.on('move', updateCenterAndCompass);
@@ -4104,13 +4139,15 @@
                 showToast(`קואורדינטות הצלב הועתקו: ${coordsText}`);
             });
 
-            // Center Crosshair UTM Coordinates Copy
+            // Center Crosshair UTM + Elevation Coordinates Copy
             document.getElementById('center-utm-pill').addEventListener('click', () => {
                 if (!map) return;
                 const c = map.getCenter();
                 const utmText = latLngToUTM(c.lat, c.lng).formatted;
-                copyTextToClipboardSafe(utmText);
-                showToast(`נ.צ. UTM הועתק: ${utmText}`);
+                const elevText = (document.getElementById('center-elev-text')?.textContent || '').trim();
+                const fullText = elevText && !elevText.startsWith('---') ? `${utmText} | ${elevText}` : utmText;
+                copyTextToClipboardSafe(fullText);
+                showToast(`נ.צ. UTM וגובה הועתקו: ${fullText}`);
             });
 
             // Distance Measurement Button & Controls
